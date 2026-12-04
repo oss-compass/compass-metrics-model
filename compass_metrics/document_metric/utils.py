@@ -9,14 +9,20 @@ LastEditTime: 2025-03-04 17:44:17
 import json
 import os
 import sys
+
+import configparser
+import markdown
 import requests
 import tqdm
-import markdown
+
+from compass_metrics.safe_git import check_github_gitee
+from compass_metrics.safe_git import clone_repo as _safe_clone_repo
+from compass_metrics.safe_git import safe_clone_target as _safe_clone_target
+
 DATA_PATH = "/data"
 NOW_PATH =  os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP_PATH = os.path.join(DATA_PATH,'repos_tmp')
 JSON_REPOPATH = os.path.join(DATA_PATH,'json')
-import configparser
 config = configparser.ConfigParser()
 config.read(os.path.join(NOW_PATH,r'resources/config.ini'))
 # 获取 GITEE_TOKEN 和 GITHUB_TOKEN
@@ -63,54 +69,25 @@ def get_github_token():
 def get_gitee_token():
     return  os.getenv('GITEE_TOKEN', GITEE_TOKEN)
 
-def clone_repo(repo_url,version):
+def clone_repo(repo_url, version):
     """
     Clone a repository from GitHub or Gitee.
     Args:
         repo_url (str): The URL of the repository to clone.
     Returns:
-        tuple: A tuple containing a boolean and a string. The boolean indicates 
-               whether the cloning was successful, and the string is the path 
+        tuple: A tuple containing a boolean and a string. The boolean indicates
+               whether the cloning was successful, and the string is the path
                to the cloned repository if successful, otherwise None.
-    Raises:
-        ValueError: If the platform is not 'github' or 'gitee'.
     """
-    repo_url = repo_url.replace('https://', '')
-    platform = check_github_gitee(repo_url)
-    
-    if platform == 'github':
-        token = get_github_token()
-    elif platform == 'gitee':
-        token = get_gitee_token()
-    else:
-        raise ValueError("Unsupported platform. Use 'github' or 'gitee'.")
-
-    repo_name = repo_url.split('/')[-1]
-    clone_path = os.path.join(TMP_PATH, repo_name)
-    new_clone_path = os.path.join(TMP_PATH, repo_name + "-"+version)
-
-    clone_command = f'git clone --branch {version} https://{token}@{repo_url} {clone_path}'
+    return _safe_clone_repo(
+        repo_url,
+        version,
+        TMP_PATH,
+        get_github_token,
+        get_gitee_token,
+    )
 
 
-    result = os.system(clone_command)
-
-
-
-    if result == 0:
-        if os.path.exists(clone_path):
-            os.rename(clone_path, new_clone_path)
-        return True,new_clone_path
-    else:
-        return False, None
-    
-def check_github_gitee(url):
-    if 'github.com' in url:
-        return 'github'
-    elif 'gitee.com' in url:
-        return 'gitee'
-    else:
-        return None
-    
 if __name__ == '__main__':
     # 123s
     # print(get_github_readme('python/cpython'))
